@@ -1,0 +1,149 @@
+<!doctype html>
+
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TranslaVox - النسخة الكاملة</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#06b6d4;--glass:rgba(255,255,255,0.03);--muted:rgba(255,255,255,0.6)}
+    html,body{height:100%;margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial}
+    body{background:linear-gradient(180deg,#071129 0%,#081827 100%);color:#e6eef6;display:flex;align-items:center;justify-content:center;padding:24px}
+    .card{width:100%;max-width:900px;background:var(--card);border-radius:12px;padding:18px;box-shadow:0 8px 30px rgba(2,6,23,0.6)}
+    h1{margin:0 0 8px;font-size:20px}
+    .row{display:flex;gap:12px}
+    .col{flex:1}
+    textarea{width:100%;min-height:160px;background:var(--glass);border:1px solid rgba(255,255,255,0.04);padding:12px;border-radius:8px;color:inherit;resize:vertical}
+    select,input{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    button{background:var(--accent);border:none;padding:10px 14px;border-radius:8px;color:#042129;font-weight:600;cursor:pointer}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .small{font-size:13px;color:var(--muted)}
+    .result{margin-top:12px;background:rgba(255,255,255,0.02);padding:12px;border-radius:8px;min-height:80px}
+    .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .row-wrap{display:flex;gap:12px;flex-wrap:wrap}
+    .note{font-size:12px;color:#9fb7c1;margin-top:8px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>TranslaVox — النسخة الكاملة</h1>
+    <div class="small">ادخل نص، ترجمه، واسمعه بصوت الآلة، واحفظ الترجمات محليًا.</div><div class="row-wrap" style="margin-top:14px">
+  <div style="flex:1;min-width:260px">
+    <label class="small">النص الأصلي</label>
+    <textarea id="inputText" placeholder="اكتب أو اضغط الزر الميكروفون لتسجيل صوتي"></textarea>
+    <div class="controls">
+      <button id="micBtn">🎤 تسجيل</button>
+      <button id="clearBtn">مسح</button>
+      <button id="reloadBtn">🔄 إعادة تحميل</button>
+    </div>
+  </div>
+
+  <div style="width:240px;min-width:180px">
+    <label class="small">لغة من</label>
+    <select id="sourceLang"></select>
+    <label class="small" style="margin-top:8px">لغة إلى</label>
+    <select id="targetLang"></select>
+    <label class="small" style="margin-top:8px">صوت TTS</label>
+    <select id="voiceSelect"></select>
+
+    <div class="actions" style="margin-top:10px">
+      <button id="translateBtn">ترجم</button>
+      <button id="swapBtn">↔️</button>
+    </div>
+
+    <div class="note">مسند إلى LibreTranslate. لو طلبت استخدام دائم، استخدم API مدفوع.</div>
+  </div>
+</div>
+
+<div class="result" id="result">
+  <div class="small">الناتج:</div>
+  <div id="outputText" style="margin-top:8px;white-space:pre-wrap"></div>
+  <div class="actions" style="margin-top:10px">
+    <button id="speakBtn">🔊 اسمع</button>
+    <button id="copyBtn">نسخ</button>
+    <button id="downloadBtn">تحميل TXT</button>
+    <button id="saveBtn">💾 حفظ محليًا</button>
+  </div>
+</div>
+
+  </div>  <script>
+    const LANGS = { 'auto':'اكتشاف تلقائي','en':'English','ar':'العربية','fr':'Français','es':'Español','de':'Deutsch','ru':'Русский','zh':'中文','pt':'Português','hi':'हिन्दी'};
+    const src = document.getElementById('sourceLang');
+    const tgt = document.getElementById('targetLang');
+    const inputText = document.getElementById('inputText');
+    const outputText = document.getElementById('outputText');
+    const voiceSelect = document.getElementById('voiceSelect');
+
+    Object.keys(LANGS).forEach(code => {
+      const o1 = document.createElement('option'); o1.value = code; o1.textContent = LANGS[code]; src.appendChild(o1);
+      const o2 = document.createElement('option'); o2.value = code; o2.textContent = LANGS[code]; tgt.appendChild(o2);
+    });
+    src.value='auto'; tgt.value='en';
+
+    async function translate(text, from, to){
+      if(!text) return '';
+      try{
+        const res = await fetch('https://libretranslate.de/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:text,source:from==='auto'?'auto':from,target:to,format:'text'})});
+        const j = await res.json();
+        return j.translatedText || '';
+      } catch(e){ console.error(e); return 'خطأ في الترجمة'; }
+    }
+
+    document.getElementById('translateBtn').addEventListener('click', async ()=>{
+      outputText.textContent='جاري الترجمة...';
+      const t = await translate(inputText.value, src.value, tgt.value);
+      outputText.textContent = t;
+    });
+
+    document.getElementById('swapBtn').addEventListener('click', ()=>{
+      [src.value, tgt.value] = [tgt.value, src.value];
+      [inputText.value, outputText.textContent] = [outputText.textContent || '', inputText.value];
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', ()=>{navigator.clipboard.writeText(outputText.textContent||''); alert('تم النسخ');});
+    document.getElementById('clearBtn').addEventListener('click', ()=>{inputText.value=''; outputText.textContent='';});
+    document.getElementById('reloadBtn').addEventListener('click', ()=>{location.reload();});
+
+    document.getElementById('downloadBtn').addEventListener('click', ()=>{
+      const blob = new Blob([outputText.textContent||''],{type:'text/plain'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download='translation.txt'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('saveBtn').addEventListener('click', ()=>{
+      localStorage.setItem('lastTranslation', outputText.textContent||''); alert('تم الحفظ محليًا');
+    });
+
+    function populateVoices(){
+      voiceSelect.innerHTML='';
+      speechSynthesis.getVoices().forEach(v=>{
+        const opt=document.createElement('option'); opt.value=v.name; opt.textContent=v.name+' ('+v.lang+')'; voiceSelect.appendChild(opt);
+      });
+    }
+    populateVoices(); window.speechSynthesis.onvoiceschanged = populateVoices;
+
+    document.getElementById('speakBtn').addEventListener('click', ()=>{
+      const text = outputText.textContent || inputText.value || ''; if(!text) return alert('لا يوجد نص');
+      const ut = new SpeechSynthesisUtterance(text);
+      const selectedVoice = speechSynthesis.getVoices().find(v=>v.name===voiceSelect.value);
+      if(selectedVoice) ut.voice=selectedVoice;
+      speechSynthesis.cancel(); speechSynthesis.speak(ut);
+    });
+
+    // Speech-to-text
+    let recog=null; const micBtn=document.getElementById('micBtn');
+    if(('webkitSpeechRecognition' in window)||('SpeechRecognition' in window)){
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recog = new SR(); recog.interimResults=false; recog.lang='ar-EG';
+      recog.addEventListener('result', e=>{ inputText.value += (inputText.value?'\n':'')+Array.from(e.results).map(r=>r[0].transcript).join(''); });
+      recog.addEventListener('end', ()=>{micBtn.textContent='🎤 تسجيل'; micBtn.dataset.rec='off';});
+    } else { micBtn.disabled=true; micBtn.textContent='ميكروفون غير مدعوم'; }
+
+    micBtn.addEventListener('click', ()=>{
+      if(!recog) return;
+      if(micBtn.dataset.rec==='on'){recog.stop();} else {recog.lang = src.value==='auto'?'ar-EG':src.value; recog.start(); micBtn.dataset.rec='on'; micBtn.textContent='⏹️ إيقاف';}
+    });
+
+    window.addEventListener('keydown', e=>{ if(e.ctrlKey && e.key==='Enter'){ document.getElementById('translateBtn').click(); }});
+  </script></body>
+</html>
